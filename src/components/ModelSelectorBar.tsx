@@ -133,8 +133,17 @@ export const ModelSelectorBar: React.FC<ModelSelectorBarProps> = ({
     onUpdateSettings({ modelId: nextModelId, effort: nextEffort });
   };
 
+  const isMac =
+    typeof window !== 'undefined' &&
+    (window.pdfTeacher?.platform === 'darwin' ||
+      (!window.pdfTeacher?.platform && /Mac/i.test(navigator.platform)));
+
   return (
-    <header className="relative z-30 h-12 shrink-0 pl-20 pr-4 border-b border-[#efe9de]/[0.08] bg-[#12110f] flex items-center justify-between gap-4 titlebar-drag select-none">
+    <header
+      className={`relative z-30 h-12 shrink-0 ${
+        isMac ? 'pl-20' : 'pl-3.5'
+      } pr-4 border-b border-[#efe9de]/[0.08] bg-[#12110f] flex items-center justify-between gap-4 titlebar-drag select-none`}
+    >
       {/* App Title + Sidebar Toggle */}
       <div className="flex items-center gap-2.5 min-w-0">
         <button

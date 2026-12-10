@@ -129,6 +129,7 @@ export const App: React.FC = () => {
   const autoAttemptedRef = useRef<Set<string>>(new Set());
   const overviewTriggeredRef = useRef<Set<string>>(new Set());
   const streamTargetsRef = useRef<Map<string, StreamTarget>>(new Map());
+  const openDocSeqRef = useRef<number>(0);
 
   // Subscribe to real-time AI stream chunks
   useEffect(() => {
@@ -338,7 +339,10 @@ export const App: React.FC = () => {
       if (
         patch.claudeCliPath !== undefined ||
         patch.agyCliPath !== undefined ||
-        patch.codexCliPath !== undefined
+        patch.codexCliPath !== undefined ||
+        patch.geminiApiKey !== undefined ||
+        patch.anthropicApiKey !== undefined ||
+        patch.openaiApiKey !== undefined
       ) {
         refreshCliStatus(next);
       }
@@ -502,11 +506,20 @@ export const App: React.FC = () => {
       data: Uint8Array,
       assignFolderId?: string | null
     ) => {
+      const seq = ++openDocSeqRef.current;
       const loadedPdf = await loadPdfDocument(data);
-      rawPdfBytesRef.current = new Uint8Array(data);
+      if (seq !== openDocSeqRef.current) {
+        void loadedPdf.destroy();
+        return;
+      }
       const docId = await window.pdfTeacher.createDocId(filePath);
       const saved =
         docStatesCacheRef.current.get(docId) ?? (await window.pdfTeacher.loadDocumentState(docId));
+      if (seq !== openDocSeqRef.current) {
+        void loadedPdf.destroy();
+        return;
+      }
+      rawPdfBytesRef.current = new Uint8Array(data);
 
       const initialPage = saved
         ? Math.min(Math.max(1, saved.lastPage), loadedPdf.numPages)
@@ -575,10 +588,12 @@ export const App: React.FC = () => {
 
       setExtractProgress({ done: 0, total: loadedPdf.numPages });
       const extracted = await extractAllPagesText(loadedPdf, (done, total) => {
-        setExtractProgress({ done, total });
+        if (seq === openDocSeqRef.current) {
+          setExtractProgress({ done, total });
+        }
       });
 
-      if (docStateRef.current?.docId !== docId) return;
+      if (seq !== openDocSeqRef.current || docStateRef.current?.docId !== docId) return;
       setPagesText(extracted);
       pagesTextRef.current = extracted;
 
@@ -591,10 +606,18 @@ export const App: React.FC = () => {
   );
 
   const handleOpenByPath = useCallback(
-    async (filePath: string, assignFolderId?: string | null) => {
+    async (filePath: string, assignFolderId?: string | null, silentIfMissing = false) => {
       const result = await window.pdfTeacher.readPdfByPath(filePath);
       if (!result.canceled && result.filePath && result.fileName && result.data) {
         await openPdfFromData(result.filePath, result.fileName, result.data, assignFolderId);
+        return;
+      }
+      if (!silentIfMissing && result.notFound) {
+        window.alert(
+          `PDF 파일을 찾을 수 없습니다.\n파일이 이동되었거나 삭제되었을 수 있습니다:\n${filePath}`
+        );
+      } else if (!silentIfMissing && result.error) {
+        window.alert(`PDF 파일을 열지 못했습니다:\n${result.error}`);
       }
     },
     [openPdfFromData]
@@ -619,7 +642,7 @@ export const App: React.FC = () => {
       if (loadedLibrary.activeDocId) {
         const activeItem = loadedLibrary.items.find((i) => i.docId === loadedLibrary.activeDocId);
         if (activeItem && !activeItem.filePath.startsWith('dropped://')) {
-          await handleOpenByPath(activeItem.filePath);
+          await handleOpenByPath(activeItem.filePath, undefined, true);
         }
       }
     })();
@@ -822,6 +845,8 @@ export const App: React.FC = () => {
         }
       }
 
+      openDocSeqRef.current += 1;
+      rawPdfBytesRef.current = null;
       setPdf(null);
       setDocState(null);
       docStateRef.current = null;
@@ -1275,7 +1300,10 @@ export const App: React.FC = () => {
     if (!current) return;
     const md = buildStudyNotesMarkdown(current);
     const defaultName = `${current.fileName.replace(/\.pdf$/i, '')}_notes.md`;
-    await window.pdfTeacher.exportMarkdown({ defaultFileName: defaultName, content: md });
+    const res = await window.pdfTeacher.exportMarkdown({ defaultFileName: defaultName, content: md });
+    if (res.error) {
+      window.alert(`마크다운 저장 실패:\n${res.error}`);
+    }
   }, []);
 
   const handleCopyMarkdownNotes = useCallback(async () => {
@@ -1293,12 +1321,16 @@ export const App: React.FC = () => {
     try {
       const annotatedBytes = await buildAnnotatedPdfBytes(rawBytes, current);
       const defaultName = `${current.fileName.replace(/\.pdf$/i, '')}_annotated.pdf`;
-      await window.pdfTeacher.exportPdf({
+      const res = await window.pdfTeacher.exportPdf({
         defaultFileName: defaultName,
         data: annotatedBytes,
       });
+      if (res.error) {
+        window.alert(`필기 PDF 저장 실패 (다른 프로그램에서 열려 있는지 확인해주세요):\n${res.error}`);
+      }
     } catch (err) {
       console.error('Annotated PDF export error:', err);
+      window.alert(`필기 PDF 생성 중 오류가 발생했습니다:\n${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setExportingPdf(false);
     }

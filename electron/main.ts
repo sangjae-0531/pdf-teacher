@@ -88,13 +88,20 @@ function registerIpcHandlers(): void {
     }
 
     const filePath = result.filePaths[0];
-    const buffer = fs.readFileSync(filePath);
-    return {
-      canceled: false,
-      filePath,
-      fileName: path.basename(filePath),
-      data: new Uint8Array(buffer),
-    };
+    try {
+      const buffer = fs.readFileSync(filePath);
+      return {
+        canceled: false,
+        filePath,
+        fileName: path.basename(filePath),
+        data: new Uint8Array(buffer),
+      };
+    } catch (err) {
+      return {
+        canceled: true,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
   });
 
   ipcMain.handle('dialog:selectPdfs', async (): Promise<SelectedPdfFile[]> => {
@@ -116,15 +123,22 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('file:readPdf', async (_event, filePath: string): Promise<OpenPdfResult> => {
     if (!filePath || !fs.existsSync(filePath)) {
-      return { canceled: true };
+      return { canceled: true, notFound: true };
     }
-    const buffer = fs.readFileSync(filePath);
-    return {
-      canceled: false,
-      filePath,
-      fileName: path.basename(filePath),
-      data: new Uint8Array(buffer),
-    };
+    try {
+      const buffer = fs.readFileSync(filePath);
+      return {
+        canceled: false,
+        filePath,
+        fileName: path.basename(filePath),
+        data: new Uint8Array(buffer),
+      };
+    } catch (err) {
+      return {
+        canceled: true,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
   });
 
   ipcMain.handle('storage:createDocId', (_event, filePath: string) => createDocId(filePath));
@@ -155,8 +169,15 @@ function registerIpcHandlers(): void {
       if (result.canceled || !result.filePath) {
         return { canceled: true };
       }
-      fs.writeFileSync(result.filePath, req.content, 'utf-8');
-      return { canceled: false, filePath: result.filePath };
+      try {
+        fs.writeFileSync(result.filePath, req.content, 'utf-8');
+        return { canceled: false, filePath: result.filePath };
+      } catch (err) {
+        return {
+          canceled: true,
+          error: err instanceof Error ? err.message : String(err),
+        };
+      }
     }
   );
 
@@ -171,8 +192,15 @@ function registerIpcHandlers(): void {
       if (result.canceled || !result.filePath) {
         return { canceled: true };
       }
-      fs.writeFileSync(result.filePath, Buffer.from(req.data));
-      return { canceled: false, filePath: result.filePath };
+      try {
+        fs.writeFileSync(result.filePath, Buffer.from(req.data));
+        return { canceled: false, filePath: result.filePath };
+      } catch (err) {
+        return {
+          canceled: true,
+          error: err instanceof Error ? err.message : String(err),
+        };
+      }
     }
   );
 

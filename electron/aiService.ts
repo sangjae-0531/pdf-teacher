@@ -24,6 +24,26 @@ function needsWinShell(execPath: string): boolean {
   return process.platform === 'win32' && /\.(cmd|bat)$/i.test(execPath);
 }
 
+function quoteWinCmdToken(token: string): string {
+  if (!/[\s"&|<>^%()]/.test(token)) return token;
+  return `"${token.replace(/%/g, '%%').replace(/"/g, '""')}"`;
+}
+
+function prepareCliSpawn(execPath: string, args: string[]): {
+  command: string;
+  spawnArgs: string[];
+  shell: boolean;
+} {
+  if (!needsWinShell(execPath)) {
+    return { command: execPath, spawnArgs: args, shell: false };
+  }
+  return {
+    command: quoteWinCmdToken(execPath),
+    spawnArgs: args.map(quoteWinCmdToken),
+    shell: true,
+  };
+}
+
 function getAugmentedEnv(): NodeJS.ProcessEnv {
   const home = os.homedir();
   const isWin = process.platform === 'win32';
@@ -102,13 +122,14 @@ function findExecutable(binaryName: string, customPath?: string): string | null 
 
 function getCliVersion(execPath: string): Promise<string | null> {
   return new Promise((resolve) => {
+    const spec = prepareCliSpawn(execPath, ['--version']);
     execFile(
-      execPath,
-      ['--version'],
+      spec.command,
+      spec.spawnArgs,
       {
         env: getAugmentedEnv(),
         timeout: 5000,
-        shell: needsWinShell(execPath),
+        shell: spec.shell,
         windowsHide: true,
       },
       (err, stdout) => {
@@ -642,11 +663,12 @@ async function runAgyCli(
     args.push('-p', prompt);
 
     return new Promise((resolve) => {
-      const child = spawn(execPath, args, {
+      const spec = prepareCliSpawn(execPath, args);
+      const child = spawn(spec.command, spec.spawnArgs, {
         cwd: os.tmpdir(),
         env: getAugmentedEnv(),
         stdio: ['ignore', 'pipe', 'pipe'],
-        shell: needsWinShell(execPath),
+        shell: spec.shell,
         windowsHide: true,
       });
 
@@ -774,11 +796,12 @@ async function runClaudeCliStream(
   onDelta: StreamDeltaCallback
 ): Promise<{ ok: boolean; text?: string; modelLabel?: string; error?: string; unknownOption?: boolean }> {
   return new Promise((resolve) => {
-    const child = spawn(execPath, args, {
+    const spec = prepareCliSpawn(execPath, args);
+    const child = spawn(spec.command, spec.spawnArgs, {
       cwd: os.tmpdir(),
       env: getAugmentedEnv(),
       stdio: ['pipe', 'pipe', 'pipe'],
-      shell: needsWinShell(execPath),
+      shell: spec.shell,
       windowsHide: true,
     });
 
@@ -1143,7 +1166,7 @@ async function runCodexCli(
     '--model',
     targetModel,
     '-c',
-    `model_reasoning_effort="${effectiveEffort}"`,
+    `model_reasoning_effort=${effectiveEffort}`,
   ];
 
   if (images && images.length > 0) {
@@ -1157,11 +1180,12 @@ async function runCodexCli(
   args.push('-');
 
   return new Promise((resolve) => {
-    const child = spawn(execPath, args, {
+    const spec = prepareCliSpawn(execPath, args);
+    const child = spawn(spec.command, spec.spawnArgs, {
       cwd: os.tmpdir(),
       env: getAugmentedEnv(),
       stdio: ['pipe', 'pipe', 'pipe'],
-      shell: needsWinShell(execPath),
+      shell: spec.shell,
       windowsHide: true,
     });
 

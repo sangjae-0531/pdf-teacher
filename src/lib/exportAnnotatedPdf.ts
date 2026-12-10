@@ -50,7 +50,7 @@ function drawTextNote(
   const y = note.y * h + 4;
 
   ctx.save();
-  ctx.font = `500 ${fontSize}px -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif`;
+  ctx.font = `500 ${fontSize}px -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", sans-serif`;
   ctx.textBaseline = 'top';
   ctx.fillStyle = note.color;
 
@@ -67,32 +67,54 @@ function drawTextNote(
 }
 
 async function renderOverlayPng(
-  pageWidthPt: number,
-  pageHeightPt: number,
+  rawWidthPt: number,
+  rawHeightPt: number,
+  totalRotationDeg: number,
   strokes: AnnotationStroke[],
   textNotes: TextNoteAnnotation[]
 ): Promise<Uint8Array> {
   // Render at 2x resolution for crisp handwriting and Korean text
   const scale = 2;
-  const w = Math.max(1, Math.round(pageWidthPt * scale));
-  const h = Math.max(1, Math.round(pageHeightPt * scale));
+  const rawW = Math.max(1, Math.round(rawWidthPt * scale));
+  const rawH = Math.max(1, Math.round(rawHeightPt * scale));
 
   const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
+  canvas.width = rawW;
+  canvas.height = rawH;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Failed to create overlay canvas context');
 
-  // Highlighters first, then pen strokes, then text notes
+  const rot = ((totalRotationDeg % 360) + 360) % 360;
+  let visW = rawW;
+  let visH = rawH;
+
+  ctx.save();
+  if (rot === 90) {
+    visW = rawH;
+    visH = rawW;
+    ctx.translate(0, rawH);
+    ctx.rotate(-Math.PI / 2);
+  } else if (rot === 180) {
+    ctx.translate(rawW, rawH);
+    ctx.rotate(Math.PI);
+  } else if (rot === 270) {
+    visW = rawH;
+    visH = rawW;
+    ctx.translate(rawW, 0);
+    ctx.rotate(Math.PI / 2);
+  }
+
+  // Highlighters first, then pen strokes, then text notes (in visual viewport coordinates)
   for (const s of strokes.filter((item) => item.tool === 'highlighter')) {
-    drawSmoothStroke(ctx, s, w, h);
+    drawSmoothStroke(ctx, s, visW, visH);
   }
   for (const s of strokes.filter((item) => item.tool === 'pen')) {
-    drawSmoothStroke(ctx, s, w, h);
+    drawSmoothStroke(ctx, s, visW, visH);
   }
   for (const note of textNotes) {
-    drawTextNote(ctx, note, w, h);
+    drawTextNote(ctx, note, visW, visH);
   }
+  ctx.restore();
 
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG export failed'))), 'image/png');
@@ -118,10 +140,13 @@ export async function buildAnnotatedPdfBytes(
 
     const page = pages[i];
 
+    const intrinsicAngle = page.getRotation().angle;
+    const addedRotation = pageData.rotation ?? 0;
+    const totalRotation = (((intrinsicAngle + addedRotation) % 360) + 360) % 360;
+
     // Apply per-page rotation if user rotated this page
-    if (pageData.rotation && pageData.rotation % 360 !== 0) {
-      const currentAngle = page.getRotation().angle;
-      page.setRotation(degrees((currentAngle + pageData.rotation) % 360));
+    if (addedRotation % 360 !== 0) {
+      page.setRotation(degrees(totalRotation));
     }
 
     const strokes = pageData.annotations ?? [];
@@ -129,7 +154,7 @@ export async function buildAnnotatedPdfBytes(
     if (strokes.length === 0 && textNotes.length === 0) continue;
 
     const { width, height } = page.getSize();
-    const pngBytes = await renderOverlayPng(width, height, strokes, textNotes);
+    const pngBytes = await renderOverlayPng(width, height, totalRotation, strokes, textNotes);
     const pngImage = await pdfDoc.embedPng(pngBytes);
 
     page.drawImage(pngImage, {

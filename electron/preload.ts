@@ -22,6 +22,7 @@ import type {
 } from '../shared/types';
 
 export interface PdfTeacherApi {
+  platform: string;
   openPdfDialog: () => Promise<OpenPdfResult>;
   selectPdfsDialog: () => Promise<SelectedPdfFile[]>;
   readPdfByPath: (filePath: string) => Promise<OpenPdfResult>;
@@ -47,6 +48,7 @@ export interface PdfTeacherApi {
 }
 
 const api: PdfTeacherApi = {
+  platform: process.platform,
   openPdfDialog: () => ipcRenderer.invoke('dialog:openPdf'),
   selectPdfsDialog: () => ipcRenderer.invoke('dialog:selectPdfs'),
   readPdfByPath: (filePath) => ipcRenderer.invoke('file:readPdf', filePath),

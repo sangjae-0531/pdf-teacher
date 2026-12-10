@@ -1,6 +1,6 @@
 {
   "name": "pdf-teacher",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "AI-powered page-by-page PDF study companion desktop app",
   "main": "dist-electron/main.cjs",
   "scripts": {

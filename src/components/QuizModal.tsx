@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BookMarked, Check, Copy, GraduationCap, Loader2, RefreshCw, X } from 'lucide-react';
 import { MarkdownContent } from './MarkdownContent';
 
@@ -30,6 +30,12 @@ export const QuizModal: React.FC<QuizModalProps> = ({
   const [scope, setScope] = useState<QuizScope>('current');
   const [count, setCount] = useState<number>(5);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (scope === 'bookmarks' && bookmarkCount === 0) {
+      setScope('current');
+    }
+  }, [scope, bookmarkCount]);
 
   if (!open) return null;
 

@@ -217,6 +217,7 @@ export interface ExportMarkdownRequest {
 export interface ExportMarkdownResult {
   canceled: boolean;
   filePath?: string;
+  error?: string;
 }
 
 export interface ExportPdfRequest {
@@ -227,6 +228,7 @@ export interface ExportPdfRequest {
 export interface ExportPdfResult {
   canceled: boolean;
   filePath?: string;
+  error?: string;
 }
 
 export interface AiResponse {
@@ -238,6 +240,8 @@ export interface AiResponse {
 
 export interface OpenPdfResult {
   canceled: boolean;
+  notFound?: boolean;
+  error?: string;
   filePath?: string;
   fileName?: string;
   data?: Uint8Array;
