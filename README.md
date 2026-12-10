@@ -35,18 +35,41 @@ PDF 강의자료·논문을 페이지별로 읽으면서 AI 핵심 설명, 수�
 ![AI 연결 및 학습 설정 화면](docs/screenshots/03-settings.png)
 
 #### 방법 A: 구독 계정 CLI 연결 (추천 — 별도 API 과금 없음)
+
+터미널(macOS) 또는 PowerShell(Windows)에서 설치 후 로그인하세요.
+
 - **Claude 구독 (Claude Code CLI)**
-  ```bash
-  npm install -g @anthropic-ai/claude-code && claude
-  ```
+  - macOS / Linux:
+    ```bash
+    curl -fsSL https://claude.ai/install.sh | bash
+    ```
+  - Windows (PowerShell):
+    ```powershell
+    irm https://claude.ai/install.ps1 | iex
+    ```
+  - 설치 후 새 터미널에서 `claude` 실행하여 로그인
+
 - **ChatGPT 구독 (OpenAI Codex CLI)**
-  ```bash
-  npm install -g @openai/codex && codex
-  ```
+  - macOS / Windows (Node.js 필요):
+    ```bash
+    npm install -g @openai/codex
+    ```
+  - macOS (Homebrew):
+    ```bash
+    brew install --cask codex
+    ```
+  - 설치 후 `codex` 실행하여 ChatGPT 계정 로그인
+
 - **Antigravity CLI (`agy`)**
-  ```bash
-  agy install && agy
-  ```
+  - macOS / Linux:
+    ```bash
+    curl -fsSL https://antigravity.google/cli/install.sh | bash
+    ```
+  - Windows (PowerShell):
+    ```powershell
+    irm https://antigravity.google/cli/install.ps1 | iex
+    ```
+  - 설치 후 새 터미널에서 `agy` 실행하여 Google 계정 로그인
 
 #### 방법 B: 개인 API Key 입력
 - 설정(⚙️) 하단의 **API 키** 입력란에 `Gemini API Key`, `Anthropic API Key`, 또는 `OpenAI API Key` 입력

@@ -121,10 +121,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               ) : (
                 <div className="space-y-1.5">
                   <p className="text-[11px] text-zinc-400">
-                    Antigravity 앱에서 CLI를 설치하거나 터미널에서 <code className="text-zinc-200">agy</code>를
-                    실행해 로그인하세요.
+                    아래 명령어로 Antigravity CLI를 설치한 뒤 터미널에서{' '}
+                    <code className="text-zinc-200">agy</code>를 실행해 로그인하세요.
                   </p>
-                  {renderCommandChip('agy install && agy')}
+                  {renderCommandChip(
+                    window.pdfTeacher?.platform === 'win32'
+                      ? 'irm https://antigravity.google/cli/install.ps1 | iex'
+                      : 'curl -fsSL https://antigravity.google/cli/install.sh | bash'
+                  )}
                 </div>
               )}
             </div>
@@ -152,9 +156,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               ) : (
                 <div className="space-y-1.5">
                   <p className="text-[11px] text-zinc-400">
-                    별도로 Anthropic Claude 구독 계정을 연결하려면 아래 명령어로 설치하세요.
+                    Anthropic Claude 구독 계정을 연결하려면 아래 명령어로 설치한 뒤{' '}
+                    <code className="text-zinc-200">claude</code>를 실행해 로그인하세요.
                   </p>
-                  {renderCommandChip('npm install -g @anthropic-ai/claude-code && claude')}
+                  {renderCommandChip(
+                    window.pdfTeacher?.platform === 'win32'
+                      ? 'irm https://claude.ai/install.ps1 | iex'
+                      : 'curl -fsSL https://claude.ai/install.sh | bash'
+                  )}
                 </div>
               )}
             </div>
